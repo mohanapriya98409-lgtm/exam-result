@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Online Examination System</title>
+<style>
+body{font-family:Segoe UI,sans-serif;margin:0;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;color:#fff}
+.page{display:none;padding:20px}
+.active{display:block}
+.card{max-width:900px;margin:30px auto;background:rgba(255,255,255,.12);backdrop-filter:blur(10px);padding:25px;border-radius:20px}
+h1,h2{text-align:center}
+button{padding:12px 20px;border:none;border-radius:10px;cursor:pointer}
+input,select{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:none}
+.progress{height:12px;background:#ddd;border-radius:20px}
+.bar{height:12px;width:0%;background:lime;border-radius:20px}
+.option{display:block;background:#fff;color:#000;padding:10px;margin:10px 0;border-radius:10px}
+</style>
+</head>
+<body>
+
+<div id="p1" class="page active">
+<div class="card">
+<h1>ONLINE EXAMINATION SYSTEM</h1>
+<h3>Instructions</h3>
+<ul>
+<li>Total Questions: 5</li>
+<li>Duration: 5 Minutes</li>
+<li>Do not switch tabs.</li>
+<li>Exam auto-submits when time ends.</li>
+<li>Each question carries 1 mark.</li>
+</ul>
+<center><button onclick="showPage('p2')">Start Examination</button></center>
+</div>
+</div>
+
+<div id="p2" class="page">
+<div class="card">
+<h2>Candidate Registration</h2>
+<input id="name" placeholder="Full Name">
+<input id="reg" placeholder="Register Number">
+<select id="course">
+    <option value="">Select Course</option>
+    <option value="html">html</option>
+    <option value="java">java</option>
+</select>
+<input id="email" placeholder="Email">
+<input id="phone" placeholder="Phone Number">
+<select id="gender"><option>Male</option><option>Female</option></select>
+<input id="college" placeholder="College Name">
+<center><button onclick="startExam()">Submit & Continue</button></center>
+</div>
+</div>
+
+<div id="p3" class="page">
+<div class="card">
+<h2>Exam</h2>
+<div>Time Left: <span id="timer">300</span>s</div>
+<div class="progress"><div id="bar" class="bar"></div></div>
+<h3 id="question"></h3>
+<div id="options"></div>
+<button onclick="nextQ()">Next</button>
+</div>
+</div>
+
+<div id="p4" class="page">
+<div class="card">
+<h2>Result</h2>
+<p id="result"></p>
+<p><b>Firebase:</b> Add your Firebase code inside submitExam().</p>
+</div>
+</div>
+
+<script>
+const htmlQuestions=[
+{q:"HTML stands for?",o:["Hyper Text Markup Language","High Tool","Home Tool","None"],a:0},
+{q:"CSS is used for?",o:["Styling","Database","Server","Compiler"],a:0},
+{q:"JavaScript runs in?",o:["Browser","Printer","Scanner","Router"],a:0},
+{q:"Firebase is?",o:["Backend Service","Game","OS","Browser"],a:0},
+{q:"BCA means?",o:["Bachelor of Computer Applications","Bank Course","None","App"],a:0}
+];
+
+const javaQuestions=[
+{q:"Java was developed by?",o:["James Gosling","Bill Gates","Dennis Ritchie","Mark"],a:0},
+{q:"Java is a ?",o:["Programming Language","Database","Browser","OS"],a:0},
+{q:"JVM stands for?",o:["Java Virtual Machine","Java Variable Method","Joint VM","None"],a:0},
+{q:"Which keyword is used for inheritance?",o:["extends","implements","inherit","super"],a:0},
+{q:"Java is ?",o:["Platform Independent","Platform Dependent","OS","Compiler"],a:0}
+];
+
+let questions = [];
+let current = 0;
+let score = 0;
+let answers = [];
+
+function showPage(id){
+document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+}
+
+function startExam(){
+
+let course = document.getElementById("course").value;
+
+if(course==="html"){
+    questions = htmlQuestions;
+}
+else if(course==="java"){
+    questions = javaQuestions;
+}
+else{
+    alert("Please Select Course");
+    return;
+}
+question=[];
+current = 0;
+score = 0;
+answers = [];
+
+showPage('p3');
+loadQuestion();
+}
+
+function loadQuestion(){
+document.getElementById('bar').style.width=((current/questions.length)*100)+'%';
+let q=questions[current];
+document.getElementById('question').innerText=(current+1)+". "+q.q;
+let html='';
+q.o.forEach((x,i)=>{
+html+=`<label class="option"><input type="radio" name="ans" value="${i}"> ${x}</label>`;
+});
+document.getElementById('options').innerHTML=html;
+}
+
+function nextQ(){
+let selected=document.querySelector('input[name="ans"]:checked');
+if(selected){
+answers[current]=+selected.value;
+if(+selected.value===questions[current].a) score++;
+}
+current++;
+if(current<questions.length) loadQuestion();
+else submitExam();
+}
+
+async function submitExam(){
+showPage('p4');
+let percent=(score/questions.length)*100;
+document.getElementById('result').innerHTML=
+`Name: ${document.getElementById('name').value}<br>
+Register No: ${document.getElementById('reg').value}<br>
+Score: ${score}/${questions.length}<br>
+Percentage: ${percent}%`;
+try{
+await push(ref(db,"exam_results"),{
+name: document.getElementById('name').value,
+registerNo: document.getElementById('reg').value,
+course: document.getElementById('course').value,
+email: document.getElementById('email').value,
+phone: document.getElementById('phone').value,
+gender: document.getElementById('gender').value,
+college: document.getElementById('college').value,
+score: score,
+percentage: percent
+});
+}catch(err){
+alert(err.message);
+console.error(err);
+}
+}
+
+let t=300;
+setInterval(()=>{
+if(!document.getElementById('p3').classList.contains('active')) return;
+t--;
+document.getElementById('timer').innerText=t;
+if(t<=0) submitExam();
+},1000);
+
+let warnings=0;
+document.addEventListener("visibilitychange",()=>{
+if(document.hidden){
+warnings++;
+alert("Tab Switch Warning "+warnings);
+if(warnings>=3) submitExam();
+}
+});
+</script>
+
+<!-- Firebase Code -->
+
+ <script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+
+import { getDatabase, ref, push }
+from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA56Ark5PntGKpIuujlRRxLofX4-gYVLk0",
+  authDomain: "exam-result-fc4c2.firebaseapp.com",
+  databaseURL: "https://exam-result-fc4c2-default-rtdb.firebaseio.com/",
+  projectId: "exam-result-fc4c2",
+  storageBucket: "exam-result-fc4c2.firebasestorage.app",
+  messagingSenderId: "952051925143",
+  appId: "1:952051925143:web:e235146b62bada1ca469d2"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+window.db = db;
+window.ref = ref;
+window.push = push;
+
+</script>
+</body>
+</html>
